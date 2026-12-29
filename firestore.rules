@@ -1,0 +1,246 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (Al-Shifa Homeo Care)
+// ===============================================================
+//
+// Collection: /catalog/{docId}
+//   Document ID: 'homeo_remedies_pk' (only writable docId)
+//   Fields:
+//     - remedies: list (required, max 5000 items, append-only / non-shrinking on update)
+//     - updatedAt: number (optional, epoch ms)
+//
+// Collection: /public_patients/{token}
+//   Document ID: unguessable QR portal token
+//   Fields:
+//     - doctorUid: string (required, non-empty, <= 128 chars, immutable on update)
+//     - (patient portal snapshot fields; public single-doc get, no list)
+//
+// Collection: /public_pads/{token}
+//   Document ID: 'clinic_landing' or legacy pad token
+//   Fields:
+//     - doctorUid: string (required, non-empty, <= 128 chars, immutable on update)
+//     - authorizedEmails: list (on 'clinic_landing', lowercase emails)
+//     - staffRoles: map (on 'clinic_landing', email -> role)
+//
+// Collection: /users/{userId}
+//   Document ID: clinic owner Firebase Auth UID
+//
+// Collection: /users/{userId}/meta/{metaDoc}
+//   Document IDs: 'settings', 'expenses', 'pharmacy', 'templates', 'queue', etc.
+//   Access: 'expenses' read/write restricted strictly to clinic owner/co-owner.
+//
+// Collection: /users/{userId}/{col}/{docId}
+//   Subcollections: 'patients', 'visits', 'medicines', 'bills'
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Checks if signed-in user is the Master Owner email (verified email required)
+    function isMasterOwner() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email != null
+        && request.auth.token.email.lower() == 'owner@example.com';
+    }
+
+    // Checks if signed-in user is an authorized staff email on users/{userId}/meta/settings (verified email required)
+    function isAuthorizedStaff(userId) {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email != null
+        && exists(/databases/$(database)/documents/users/$(userId)/meta/settings)
+        && get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.authorizedEmails is list
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.authorizedEmails;
+    }
+
+    // Checks if signed-in user is the clinic owner (by UID, Master Owner Email, or designated Co-Owner 'owner_doctor')
+    function isClinicOwner(userId) {
+      return (request.auth != null && request.auth.uid == userId)
+        || isMasterOwner()
+        || (
+          isAuthorizedStaff(userId)
+          && ('staffRoles' in get(/databases/$(database)/documents/users/$(userId)/meta/settings).data)
+          && get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles is map
+          && (request.auth.token.email.lower() in get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles)
+          && get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles[request.auth.token.email.lower()] == 'owner_doctor'
+        );
+    }
+
+    // Fail-safe helper: explicitly verifies owner or explicit 'doctor' / 'owner_doctor' role in staffRoles
+    function isDoctorOrOwner(userId) {
+      return isClinicOwner(userId)
+        || (
+          isAuthorizedStaff(userId)
+          && ('staffRoles' in get(/databases/$(database)/documents/users/$(userId)/meta/settings).data)
+          && get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles is map
+          && (request.auth.token.email.lower() in get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles)
+          && (get(/databases/$(database)/documents/users/$(userId)/meta/settings).data.staffRoles[request.auth.token.email.lower()] in ['doctor', 'owner_doctor'])
+        );
+    }
+
+    // Checks if signed-in user is authorized to write the shared clinic remedy catalog
+    function isCatalogAuthorized() {
+      return isMasterOwner()
+        || (
+          request.auth != null
+          && exists(/databases/$(database)/documents/public_pads/clinic_landing)
+          && (
+            (
+              'doctorUid' in get(/databases/$(database)/documents/public_pads/clinic_landing).data
+              && get(/databases/$(database)/documents/public_pads/clinic_landing).data.doctorUid == request.auth.uid
+            )
+            || (
+              request.auth.token.email_verified == true
+              && request.auth.token.email != null
+              && 'authorizedEmails' in get(/databases/$(database)/documents/public_pads/clinic_landing).data
+              && get(/databases/$(database)/documents/public_pads/clinic_landing).data.authorizedEmails is list
+              && request.auth.token.email.lower() in get(/databases/$(database)/documents/public_pads/clinic_landing).data.authorizedEmails
+            )
+          )
+        );
+    }
+
+    // ===============================================================
+    // Domain Validators (Used on both create and update)
+    // ===============================================================
+
+    function isValidCatalogData(data) {
+      return data.remedies is list
+        && data.remedies.size() <= 5000;
+    }
+
+    function hasValidDoctorUid(data) {
+      return 'doctorUid' in data
+        && data.doctorUid is string
+        && data.doctorUid.size() > 0
+        && data.doctorUid.size() <= 128;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Shared Homeopathic Remedy Catalog:
+    // Authenticated users can read; only authorized clinic owners/staff can create/append to 'homeo_remedies_pk'.
+    // Deletions, arbitrary docIds, oversized lists (>5000), and shrinking are blocked.
+    match /catalog/{docId} {
+      allow read: if request.auth != null;
+      allow create: if docId == 'homeo_remedies_pk'
+        && isCatalogAuthorized()
+        && isValidCatalogData(request.resource.data);
+      allow update: if docId == 'homeo_remedies_pk'
+        && isCatalogAuthorized()
+        && isValidCatalogData(request.resource.data)
+        && (
+          !('remedies' in resource.data)
+          || !(resource.data.remedies is list)
+          || request.resource.data.remedies.size() >= resource.data.remedies.size()
+        );
+      allow delete: if false;
+    }
+
+    // Unified Patient Profile Portal Records (QR Token + SHA-256 Phone Verification)
+    // Single-doc get allowed publicly via unguessable token; listing strictly blocked; permanent deletion restricted to Clinic Owner / Co-Owner.
+    match /public_patients/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && hasValidDoctorUid(request.resource.data)
+        && (isClinicOwner(request.resource.data.doctorUid) || isAuthorizedStaff(request.resource.data.doctorUid));
+      allow update: if request.auth != null
+        && hasValidDoctorUid(request.resource.data)
+        && (isClinicOwner(resource.data.doctorUid) || isAuthorizedStaff(resource.data.doctorUid))
+        && request.resource.data.doctorUid == resource.data.doctorUid;
+      allow delete: if request.auth != null && isClinicOwner(resource.data.doctorUid);
+    }
+
+    // Legacy Per-Pad Links & Clinic Landing Page (100% Backward Compatible)
+    // Note: 'clinic_landing' stores authorizedEmails and staffRoles so write access is strictly owner/co-owner only.
+    match /public_pads/{token} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.auth != null
+        && hasValidDoctorUid(request.resource.data)
+        && (
+          token == 'clinic_landing'
+            ? isMasterOwner()
+            : (isClinicOwner(request.resource.data.doctorUid) || isAuthorizedStaff(request.resource.data.doctorUid))
+        );
+      allow update: if request.auth != null
+        && hasValidDoctorUid(request.resource.data)
+        && request.resource.data.doctorUid == resource.data.doctorUid
+        && (
+          token == 'clinic_landing'
+            ? isClinicOwner(resource.data.doctorUid)
+            : (isClinicOwner(resource.data.doctorUid) || isAuthorizedStaff(resource.data.doctorUid))
+        );
+      allow delete: if false;
+    }
+
+    // Root Clinic Owner Profile Document: Protected against deletion
+    match /users/{userId} {
+      allow read: if isClinicOwner(userId) || isAuthorizedStaff(userId);
+      allow create, update: if isClinicOwner(userId);
+      allow delete: if false;
+    }
+
+    // Clinic Meta Settings & Other Meta Documents (queue, expenses, templates, pharmacy, etc.)
+    // 'expenses' read & write strictly restricted to Clinic Owner / Co-Owner.
+    // 'queue' hardDeletes tombstones strictly restricted to Clinic Owner / Co-Owner.
+    // Granular role-based write access per metaDoc to prevent privilege escalation or unauthorized edits.
+    match /users/{userId}/meta/{metaDoc} {
+      allow read: if metaDoc == 'expenses'
+        ? isClinicOwner(userId)
+        : (isClinicOwner(userId) || isAuthorizedStaff(userId));
+      allow create: if (metaDoc == 'settings' && isClinicOwner(userId))
+        || (metaDoc == 'expenses' && isClinicOwner(userId))
+        || ((metaDoc == 'pharmacy' || metaDoc == 'templates') && isDoctorOrOwner(userId))
+        || (metaDoc == 'queue' && (
+          isClinicOwner(userId)
+          || (isAuthorizedStaff(userId) && !('hardDeletes' in request.resource.data))
+        ))
+        || (!(metaDoc in ['settings', 'expenses', 'pharmacy', 'templates', 'queue']) && isClinicOwner(userId));
+      allow update: if (metaDoc == 'settings' && isClinicOwner(userId))
+        || (metaDoc == 'expenses' && isClinicOwner(userId))
+        || ((metaDoc == 'pharmacy' || metaDoc == 'templates') && isDoctorOrOwner(userId))
+        || (metaDoc == 'queue' && (
+          isClinicOwner(userId)
+          || (isAuthorizedStaff(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['hardDeletes']))
+        ))
+        || (!(metaDoc in ['settings', 'expenses', 'pharmacy', 'templates', 'queue']) && isClinicOwner(userId));
+      allow delete: if false;
+    }
+
+    // Clinic Private Subcollections (patients, visits, medicines, bills)
+    // Fail-safe RBAC: explicit doctors/owners can manage all 4 collections; receptionists/default staff can create non-deleted patients & bills,
+    // and update non-deleted patients or unpaid bills (cannot modify already-'paid' bills).
+    // Permanent deletion from Trash is permitted strictly for Clinic Owner / Co-Owner only.
+    match /users/{userId}/{col}/{docId} {
+      allow read: if isClinicOwner(userId) || isAuthorizedStaff(userId);
+      allow create: if col != 'meta' && (
+        isClinicOwner(userId)
+        || (isDoctorOrOwner(userId) && col in ['patients', 'visits', 'medicines', 'bills'])
+        || (isAuthorizedStaff(userId) && col in ['patients', 'bills'] && request.resource.data.get('_deleted', false) != true)
+      );
+      allow update: if col != 'meta' && (
+        isClinicOwner(userId)
+        || (isDoctorOrOwner(userId) && col in ['patients', 'visits', 'medicines', 'bills'])
+        || (
+          isAuthorizedStaff(userId)
+          && request.resource.data.get('_deleted', false) != true
+          && (
+            col == 'patients'
+            || (col == 'bills' && resource.data.get('status', '') != 'paid')
+          )
+        )
+      );
+      allow delete: if isClinicOwner(userId) && col in ["patients", "visits", "medicines", "bills"];
+    }
+  }
+}

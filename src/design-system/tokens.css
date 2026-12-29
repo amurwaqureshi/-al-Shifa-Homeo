@@ -1,0 +1,411 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   AL - SHIFA HOMOEO CARE V1.0.0 — CLINICAL DESIGN SYSTEM TOKENS
+   - English UI (LTR): Plus Jakarta Sans (headings), Inter (body), IBM Plex Mono (IDs)
+   - Urdu UI (RTL): Noto Sans Arabic everywhere in UI (NEVER Nastaleeq in UI)
+   - Physical Prescription Pad: isolated .print-pad-urdu uses Noto Nastaliq Urdu
+   - Mobile-First: >= 14px body, >= 16px inputs, >= 44px touch targets
+   - Single-Surface Containment: unified canvas with 1px hairlines
+   ============================================================================ */
+
+:root {
+  --brand-primary: #0f766e;
+  --brand-primary-hover: #115e59;
+  --brand-text: #0f766e;
+  --brand-soft: #f0fdfa;
+  --brand-ring: rgba(15, 118, 110, 0.22);
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border-hairline: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --status-success: #15803d;
+  --status-warning: #b45309;
+  --status-danger: #b91c1c;
+}
+
+/* 4 Clinical Palettes */
+[data-palette="teal"] {
+  --brand-primary: #0f766e;
+  --brand-primary-hover: #115e59;
+  --brand-text: #0f766e;
+  --brand-soft: #f0fdfa;
+  --brand-ring: rgba(15, 118, 110, 0.24);
+}
+[data-palette="navy"] {
+  --brand-primary: #1b1f5c;
+  --brand-primary-hover: #15184a;
+  --brand-text: #1b1f5c;
+  --brand-soft: #eef2ff;
+  --brand-ring: rgba(27, 31, 92, 0.24);
+}
+[data-palette="emerald"] {
+  --brand-primary: #047857;
+  --brand-primary-hover: #065f46;
+  --brand-text: #047857;
+  --brand-soft: #ecfdf5;
+  --brand-ring: rgba(4, 120, 87, 0.24);
+}
+[data-palette="slate"] {
+  --brand-primary: #334155;
+  --brand-primary-hover: #1e293b;
+  --brand-text: #334155;
+  --brand-soft: #f1f5f9;
+  --brand-ring: rgba(51, 65, 85, 0.24);
+}
+
+.dark {
+  --surface-canvas: #0b1120;
+  --surface-card: #111827;
+  --surface-subtle: #1e293b;
+  --border-hairline: #1f2937;
+  --border-strong: #334155;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --brand-text: #2dd4bf;
+  --brand-soft: rgba(45, 212, 191, 0.16);
+}
+
+.dark[data-palette="teal"],
+[data-palette="teal"].dark {
+  --brand-primary: #0d9488;
+  --brand-primary-hover: #0f766e;
+  --brand-text: #2dd4bf;
+  --brand-soft: rgba(45, 212, 191, 0.16);
+  --brand-ring: rgba(45, 212, 191, 0.35);
+}
+
+.dark[data-palette="navy"],
+[data-palette="navy"].dark {
+  --brand-primary: #4338ca;
+  --brand-primary-hover: #3730a3;
+  --brand-text: #a5b4fc;
+  --brand-soft: rgba(129, 140, 248, 0.18);
+  --brand-ring: rgba(165, 180, 252, 0.35);
+}
+
+.dark[data-palette="emerald"],
+[data-palette="emerald"].dark {
+  --brand-primary: #059669;
+  --brand-primary-hover: #047857;
+  --brand-text: #34d399;
+  --brand-soft: rgba(52, 211, 153, 0.16);
+  --brand-ring: rgba(52, 211, 153, 0.35);
+}
+
+.dark[data-palette="slate"],
+[data-palette="slate"].dark {
+  --brand-primary: #475569;
+  --brand-primary-hover: #334155;
+  --brand-text: #e2e8f0;
+  --brand-soft: rgba(148, 163, 184, 0.18);
+  --brand-ring: rgba(203, 213, 225, 0.35);
+}
+
+@layer base {
+  html {
+    font-size: 16px;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-x: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--text-primary);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 0.9375rem;
+    line-height: 1.55;
+    margin: 0;
+    overscroll-behavior-x: none;
+  }
+
+  button,
+  [role="tab"],
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  h1, h2, h3, h4, .font-heading {
+    font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    letter-spacing: -0.015em;
+  }
+
+  .dark {
+    --status-success: #4ade80;
+    --status-warning: #fbbf24;
+    --status-danger: #f87171;
+  }
+
+  /* Strict Urdu RTL UI Typography: Noto Sans Arabic everywhere in UI (NEVER Nastaleeq in UI) */
+  html[dir="rtl"] body,
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4,
+  html[dir="rtl"] .font-heading,
+  html[dir="rtl"] button,
+  html[dir="rtl"] input,
+  html[dir="rtl"] select,
+  html[dir="rtl"] textarea,
+  [dir="rtl"] .font-urdu-ui,
+  .font-urdu-ui {
+    font-family: 'Noto Sans Arabic', Tahoma, sans-serif !important;
+    letter-spacing: 0 !important;
+  }
+
+  /* Preserve crisp monospace for IDs, invoice numbers, and phone numbers in RTL Urdu mode */
+  html[dir="rtl"] .font-mono {
+    font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace !important;
+  }
+
+  html[dir="rtl"] body {
+    line-height: 1.72;
+  }
+
+  html[dir="rtl"] h1,
+  html[dir="rtl"] h2,
+  html[dir="rtl"] h3,
+  html[dir="rtl"] h4 {
+    line-height: 1.5;
+  }
+
+  /* Prevent iOS Safari zoom & ensure crisp mobile inputs */
+  input[type="text"],
+  input[type="tel"],
+  input[type="number"],
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  input[type="url"],
+  select,
+  textarea {
+    font-size: 16px;
+    min-height: 44px;
+  }
+
+  /* Enforce >=16px on touch devices even if a utility class like text-xs/text-sm is present */
+  @media (pointer: coarse) {
+    input[type="text"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="month"],
+    input[type="week"],
+    input[type="email"],
+    input[type="password"],
+    input[type="search"],
+    input[type="url"],
+    select,
+    textarea {
+      font-size: 16px !important;
+      min-height: 44px;
+    }
+  }
+
+  @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+    input[type="text"],
+    input[type="tel"],
+    input[type="number"],
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="month"],
+    input[type="week"],
+    input[type="email"],
+    input[type="password"],
+    input[type="search"],
+    input[type="url"],
+    select,
+    textarea {
+      font-size: 0.9375rem;
+      min-height: 42px;
+    }
+  }
+}
+
+/* Single-Surface Containment */
+.surface-shell {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 1rem;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.surface-divider {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.brand-bg {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+}
+
+.brand-btn {
+  background-color: var(--brand-primary);
+  color: #ffffff;
+  transition: background-color 150ms ease, box-shadow 150ms ease, transform 100ms ease;
+}
+
+.brand-btn:hover:not(:disabled) {
+  background-color: var(--brand-primary-hover);
+}
+
+.brand-btn:focus-visible,
+.focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--brand-ring);
+}
+
+.brand-soft-bg {
+  background-color: var(--brand-soft);
+  color: var(--brand-text);
+}
+
+.brand-text {
+  color: var(--brand-text);
+}
+
+.brand-border {
+  border-color: var(--brand-text);
+}
+
+.brand-focus:focus {
+  border-color: var(--brand-text);
+}
+
+/* Safe-area aware mobile bottom navigation, top bars & bottom sheets */
+.safe-area-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+.safe-area-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.mobile-bottom-nav {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.25rem, env(safe-area-inset-left));
+  padding-right: max(0.25rem, env(safe-area-inset-right));
+}
+
+.safe-sheet-footer {
+  padding-bottom: max(0.875rem, env(safe-area-inset-bottom));
+}
+
+@media (min-width: 640px) {
+  .safe-sheet-footer {
+    padding-bottom: 0.875rem;
+  }
+}
+
+.mobile-main-pad {
+  padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+
+html.keyboard-open .mobile-main-pad {
+  padding-bottom: 1.5rem;
+}
+
+@media (min-width: 1024px) {
+  .mobile-main-pad {
+    padding-bottom: 2rem;
+  }
+}
+
+/* Isolated Physical Prescription Pad Typography & Pre-Printed Pad Rules */
+.print-pad-urdu,
+.urdu-text {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', serif !important;
+  line-height: 2.1;
+}
+
+.serif-rx {
+  font-family: 'Merriweather', Georgia, serif;
+}
+
+.shc-pad-sheet {
+  position: relative;
+  background-color: #ffffff;
+  color: #0f172a;
+  display: flex;
+  flex-direction: column;
+  min-height: 920px;
+  border: 1px solid #cbd5e1;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.pad-vitals-col {
+  border-right: 2px solid #0f172a;
+  padding: 1rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+/* When Pre-Printed Pad mode is active, hide static clinic header/footer/labels while keeping alignment */
+.shc-pad-sheet.preprinted-mode {
+  border-color: transparent !important;
+}
+.shc-pad-sheet.preprinted-mode .pad-static-graphic,
+.shc-pad-sheet.preprinted-mode .pad-static-label {
+  visibility: hidden !important;
+}
+.shc-pad-sheet.preprinted-mode .pad-divider-borders,
+.shc-pad-sheet.preprinted-mode .pad-field-line,
+.shc-pad-sheet.preprinted-mode .pad-vitals-col {
+  border-color: transparent !important;
+}
+
+/* Print Isolation */
+.print-only {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 6mm;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
